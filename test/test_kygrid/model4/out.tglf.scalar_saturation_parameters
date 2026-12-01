@@ -1,22 +1,21 @@
- !This file has all of the scalar staturation parameters used for different SAT_
- RULE options
+ !This file has all of the scalar staturation parameters used for different SAT_RULE options
  SAT_RULE =            3
  UNITS = CGYRO   
  XNU_MODEL =            3
  !   SAT0 model 
- ETG_FACTOR =    1.25000000000000     
- B_unit =    1.00000000000000     
- R_unit =    3.87825103813310     
- q_unit =    1.42564930412876     
+ ETG_FACTOR =    1.2500000000000000     
+ B_unit =    1.0000000000000000     
+ R_unit =    3.8782510381330288     
+ q_unit =    1.4256493041287874     
  !   SAT1 & SAT2 models 
- ALPHA_ZF =    1.00000000000000     
- SAT_geo0_out =    1.00000000000000     
- SAT_geo1_out =   0.540138174335120     
- SAT_geo2_out =   0.228615137049559     
- Bt0_out =   0.649959566877096     
- B_geo0_out =   0.551153482013235     
- grad_r0_out =    1.23314445670738     
- rho_ion =    1.18023726428206     
- rho_e =   1.650590803318618E-002
- kymax_out =   0.252742038876369     
- vzf_out =   0.475259956715301     
+ ALPHA_ZF =    1.0000000000000000     
+ SAT_geo0_out =    1.0000000000000000     
+ SAT_geo1_out =   0.54013817433511924     
+ SAT_geo2_out =   0.22861513704955941     
+ Bt0_out =   0.64995956687709666     
+ B_geo0_out =   0.55115348201323489     
+ grad_r0_out =    1.2331444567073810     
+ rho_ion =    1.1802372642820596     
+ rho_e =    1.6505908033186179E-002
+ kymax_out =   0.25176052269947297     
+ vzf_out =   0.47199649723496834     

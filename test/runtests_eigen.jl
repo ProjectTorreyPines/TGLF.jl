@@ -10,8 +10,11 @@ directory = joinpath(@__DIR__, "test_eigen")
 
   # TJLF self-consistency baseline (originally from the Arpack:eigs implementation);
   # regenerated after the SAT3 kT now uses the USE_AVE_ION_GRID charge-weighted rho_ion
-  # to match the Fortran module-level definition (this deck is SAT_RULE=3, NS=3, ave-ion grid)
-  Fluxes_results=[-38.50565281057576, -33.32764980282209, -0.7160357527709992, 236.9454196026313, 178.66229235085234, 5.360568221008874, 0.010139191833800899, 5.555240092823567, 0.7697844615545134]
+  # to match the Fortran module-level definition (this deck is SAT_RULE=3, NS=3, ave-ion grid);
+  # regenerated again after the electron collision term of the trapped p_par equation moved
+  # from bmat to amat (gacode PR #499). Fortran TGLF with that fix gives the same fluxes
+  # to the 5 digits of out.tglf.gbflux
+  Fluxes_results=[-38.60183533935951, -33.468642903211766, -0.7098391751530828, 234.00104953421373, 178.6749951859942, 5.364742137523759, 0.008874310784961753, 5.5322314052194566, 0.757589249106155]
 
   for i in 1:3*inputTJLF.NS
     @test isapprox(sum(fluxesJulia[i]), sum(Fluxes_results[i]), rtol=5e-3)  

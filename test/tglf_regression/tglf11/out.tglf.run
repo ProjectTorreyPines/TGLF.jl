@@ -1,7 +1,6 @@
 [Parsing data in input.tglf]
-no mpi
   D(R) = -0.0000E+00  D(I) =  0.0000E+00
   kinetic species =          2  non-kinetic species =          0
       Gam/Gam_GB      Q/Q_GB  Q_low/Q_GB    Pi/Pi_GB      S/S_GB
-elec  7.0854E-01  1.1834E+01  1.0220E+01  7.5854E-14  7.1896E+00
-ion1  7.0854E-01  3.1034E+01  3.1110E+01 -2.9348E-11 -7.1896E+00
+elec  7.3961E-01  1.1417E+01  9.9717E+00  5.8095E-14  7.2083E+00
+ion1  7.3961E-01  3.0949E+01  3.1021E+01 -2.6805E-11 -7.2083E+00

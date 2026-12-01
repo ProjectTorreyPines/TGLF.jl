@@ -1,9 +1,8 @@
 [Parsing data in input.tglf]
-no mpi
  kx_geo0_out =  1.6189E+00 SAT_geo0_out =  1.0000E+00
   D(R) =  7.1179E-02  D(I) =  1.1349E-01
   kinetic species =          3  non-kinetic species =          0
       Gam/Gam_GB      Q/Q_GB  Q_low/Q_GB    Pi/Pi_GB      S/S_GB
-elec -1.6868E-01  1.3068E-01 -1.2502E-03  2.8487E-05 -4.4629E-03
-ion1 -6.2179E-02  3.8854E-02  9.9746E-03  5.8279E-03  2.9539E-03
-ion2 -1.7786E-02 -4.0334E-03 -7.9575E-04  6.2182E-03  1.2137E-03
+elec -1.4677E-01  9.6352E-02 -1.2904E-03  1.6516E-05 -3.6306E-03
+ion1 -5.4715E-02  3.4798E-02  9.2945E-03  5.1457E-03  2.4780E-03
+ion2 -1.5374E-02 -4.0707E-03 -8.4093E-04  5.3879E-03  9.3047E-04
