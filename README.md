@@ -185,7 +185,11 @@ using.
 - `WIDTH_SPECTRUM::Vector` — the per-ky width spectrum. Populated automatically
   when `FIND_WIDTH=true`; consumed as input when `FIND_WIDTH=false`. A common
   workflow: run once with `FIND_WIDTH=true`, tweak gradients on the same struct,
-  then set `FIND_WIDTH=false` to reuse the saved widths.
+  then set `FIND_WIDTH=false` to reuse the saved widths. A ky the width search
+  found stable is saved with a negative width; a run with `FIND_WIDTH=false`
+  searches the width of such a ky again, so at unchanged inputs it reproduces the
+  run that found the widths, and a mode that has become unstable since is not
+  missed.
 - `FIND_EIGEN::Bool` — selects the eigenvalue solver (see below). `true` (default)
   is the robust choice. Setting it to `false` is only sensible when `FIND_WIDTH`
   is also `false`.

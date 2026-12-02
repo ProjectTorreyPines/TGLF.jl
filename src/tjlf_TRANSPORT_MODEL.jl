@@ -37,12 +37,16 @@ function tjlf_TM(inputs::TJLF.InputTJLF{T}, satParams::SaturationParameters{T}, 
     field_weight_out = zeros(Complex{T}, 3, nbasis, nmodes, nky)
     phi_bar_matrix = inputs.SAT_RULE == 0 ? zeros(T, nmodes, nky) : Matrix{T}(undef, 0, 0)
 
+    # Which ky a width search in this run found stable (a Vector{Bool}, not a BitVector, so that threads can write
+    # their own element); see the end of this function.
+    stable = fill(false, nky)
+
     if alpha_quench_in != 0.0 || vexb_shear_s == 0.0
         Threads.@threads for ky_index in eachindex(ky_spect)
             local_inputs = minimal_scalar_copy(inputs)
             onePass!(local_inputs, satParams, outputHermite, vexb_shear_s,
                      firstPass_eigenvalue, QL_weights, ky_index, field_weight_out;
-                     phi_bar_matrix, use_gpu=use_gpu)
+                     phi_bar_matrix, stable, use_gpu=use_gpu)
         end
         # No second pass needed for single-pass cases
         secondPass_eigenvalue .= firstPass_eigenvalue
@@ -51,7 +55,7 @@ function tjlf_TM(inputs::TJLF.InputTJLF{T}, satParams::SaturationParameters{T}, 
         inputs.IFLUX = false
         Threads.@threads for ky_index in eachindex(ky_spect)
             local_inputs = minimal_scalar_copy(inputs)
-            widthPass!(local_inputs, satParams, outputHermite, firstPass_eigenvalue, ky_index; use_gpu=use_gpu)
+            widthPass!(local_inputs, satParams, outputHermite, firstPass_eigenvalue, ky_index; stable, use_gpu=use_gpu)
         end
         # Initialize secondPass_eigenvalue with firstPass results before spectral shift
         secondPass_eigenvalue .= firstPass_eigenvalue
@@ -71,7 +75,7 @@ function tjlf_TM(inputs::TJLF.InputTJLF{T}, satParams::SaturationParameters{T}, 
         inputs.IFLUX = false
         Threads.@threads for ky_index in eachindex(ky_spect)
             local_inputs = minimal_scalar_copy(inputs)
-            firstPass!(local_inputs, satParams, outputHermite, firstPass_eigenvalue, ky_index; use_gpu=use_gpu)
+            firstPass!(local_inputs, satParams, outputHermite, firstPass_eigenvalue, ky_index; stable, use_gpu=use_gpu)
         end
         # Initialize secondPass_eigenvalue with firstPass results before spectral shift
         secondPass_eigenvalue .= firstPass_eigenvalue
@@ -89,6 +93,14 @@ function tjlf_TM(inputs::TJLF.InputTJLF{T}, satParams::SaturationParameters{T}, 
 
     inputs.IFLUX = original_iflux
     inputs.EIGEN_SPECTRUM .= firstPass_eigenvalue[1,:,1] .+ firstPass_eigenvalue[1,:,2] .* im
+
+    # The width search leaves the eigenvalues of a ky it finds stable at zero (so its fluxes are zero too) and resets
+    # its width to WIDTH, so the widths alone do not say which ky were stable: a run with FIND_WIDTH = false would solve such a
+    # ky at WIDTH, possibly find it unstable, and not reproduce this run. Negate its width instead; a run with
+    # FIND_WIDTH = false searches a ky with a negative width again (onePass!, widthPass!).
+    for ky_index in findall(stable)
+        inputs.WIDTH_SPECTRUM[ky_index] = -abs(inputs.WIDTH_SPECTRUM[ky_index])
+    end
 
     if inputs.SAT_RULE == 0
         @debug "Using SAT0 means the return value of TM is not the QL weights, but actually flux_spectrum_out = QL_weights * phi_bar_out. Notice the difference near LS return statement."
@@ -163,7 +175,8 @@ description:
 function onePass!(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outputHermite::OutputHermite{T},
     vexb_shear_s::T,
     eigenvalue_spectrum_out::Array{T,3}, QL_weights::Array{T,5}, ky_index::Int, field_weight_out::Array{Complex{T},4};
-    phi_bar_matrix::Matrix{T} = Matrix{T}(undef, 0, 0), use_gpu::Bool=false) where T<:Real
+    phi_bar_matrix::Matrix{T} = Matrix{T}(undef, 0, 0), stable::Union{Nothing,Vector{Bool}}=nothing,
+    use_gpu::Bool=false) where T<:Real
 
     ns = inputs.NS
     ns0 = ifelse(inputs.ADIABATIC_ELEC, 2, 1)
@@ -172,14 +185,15 @@ function onePass!(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outp
     ky = inputs.KY_SPECTRUM[ky_index]
     phi_bar_out = T[]
 
-    if(inputs.FIND_WIDTH)
+    # A ky marked stable by an earlier width search has no width to reuse: search it again (see tjlf_TM)
+    if(inputs.FIND_WIDTH || inputs.WIDTH_SPECTRUM[ky_index] < 0)
         inputs.IFLUX = false
         if(inputs.NEW_EIKONAL)
             # println("this is 1")
             nmodes_out, gamma_nb_min_out,
             gamma_out, freq_out,
             particle_QL_out, energy_QL_out, stress_tor_QL_out, stress_par_QL_out, exchange_QL_out,
-            phi_bar_out = tjlf_max(inputs, satParams, outputHermite, ky, vexb_shear_s, ky_index; use_gpu=use_gpu)
+            phi_bar_out = tjlf_max(inputs, satParams, outputHermite, ky, vexb_shear_s, ky_index; stable, use_gpu=use_gpu)
         else
             error("NOT IMPLEMENTED YET -DSUN")
         end
@@ -252,10 +266,14 @@ outputs (writen to, not outputed):
     firstPass_eigenvalue                - 3d array of eigenvalues (mode, ky, type)
                                           type: (gamma, frequency)
 
+    stable                              - (keyword) if given, `stable[ky_index]` is set to whether the width search
+                                          found this ky stable
+
 description:
     calculate the widths and eigenvalues with vexb_shear = 0.0
 """
-function firstPass!(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outputHermite::OutputHermite{T}, firstPass_eigenvalue::Array{T,3}, ky_index::Int; use_gpu::Bool=false) where T<:Real
+function firstPass!(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outputHermite::OutputHermite{T}, firstPass_eigenvalue::Array{T,3}, ky_index::Int;
+    stable::Union{Nothing,Vector{Bool}}=nothing, use_gpu::Bool=false) where T<:Real
 
     # increment through the ky_spectrum and find the width/eigenvalues of each k
     ky = inputs.KY_SPECTRUM[ky_index]
@@ -264,7 +282,7 @@ function firstPass!(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, ou
         # println("this is 1")
         nmodes_out, gamma_nb_min_out,
         gamma_out, freq_out,
-        _,_,_,_,_ = tjlf_max(inputs, satParams, outputHermite, ky, zero(T), ky_index; use_gpu=use_gpu)
+        _,_,_,_,_ = tjlf_max(inputs, satParams, outputHermite, ky, zero(T), ky_index; stable, use_gpu=use_gpu)
     else
         error("NOT IMPLEMENTED YET -DSUN")
     end
@@ -300,10 +318,14 @@ outputs (writen to, not outputed):
     firstPass_eigenvalue                - 3d array of eigenvalues (mode, ky, type)
                                           type: (gamma, frequency)
 
+    stable                              - (keyword) passed to `firstPass!` for a ky marked stable
+
 description:
-    calculate the eigenvalues to calculate the spectral shift (kx0_e) on secondPass
+    calculate the eigenvalues to calculate the spectral shift (kx0_e) on secondPass, at the stored widths; a ky
+    marked stable by an earlier width search (negative width) is searched again with `firstPass!`
 """
-function widthPass!(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outputHermite::OutputHermite{T}, firstPass_eigenvalue::Array{T,3}, ky_index::Int; use_gpu::Bool=false) where T<:Real
+function widthPass!(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outputHermite::OutputHermite{T}, firstPass_eigenvalue::Array{T,3}, ky_index::Int;
+    stable::Union{Nothing,Vector{Bool}}=nothing, use_gpu::Bool=false) where T<:Real
 
     if(!inputs.NEW_EIKONAL)
         error("not sure what this flag is -DSUN")
@@ -311,7 +333,10 @@ function widthPass!(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, ou
 
     # increment through the ky/width spectrum
     ky = inputs.KY_SPECTRUM[ky_index]
-    if inputs.WIDTH_SPECTRUM[ky_index]<0.0 # the abs() was an idea to set the width to be <0 if no growth rate was found
+    # A ky marked stable by an earlier width search has no width to reuse: search it again, as that search's first
+    # pass did (see tjlf_TM)
+    if inputs.WIDTH_SPECTRUM[ky_index] < 0
+        firstPass!(inputs, satParams, outputHermite, firstPass_eigenvalue, ky_index; stable, use_gpu)
         return
     end
 

@@ -100,20 +100,50 @@ for dir_name in tests
         end
 
 
-        #*******************************************************************************************************0
-        #   test that providing widths yields same results (NO LONGER VALID AFTER NEW QUICK/ITERATIVE EIGENSOLVER METHOD)
+        #*******************************************************************************************************
+        #   a run that reuses the widths found above (FIND_WIDTH = false) reproduces that run
         #*******************************************************************************************************
 
-        # inputTJLF2.KY_SPECTRUM .= inputTJLF.KY_SPECTRUM
-        # inputTJLF2.WIDTH_SPECTRUM .= inputTJLF.WIDTH_SPECTRUM
-        # inputTJLF2.EIGEN_SPECTRUM .= eigenvalue[inputTJLF.NMODES,:,1]
-        # inputTJLF2.FIND_WIDTH = false
+        inputTJLF2.KY_SPECTRUM .= inputTJLF.KY_SPECTRUM
+        inputTJLF2.WIDTH_SPECTRUM .= inputTJLF.WIDTH_SPECTRUM
+        inputTJLF2.EIGEN_SPECTRUM .= inputTJLF.EIGEN_SPECTRUM
+        inputTJLF2.FIND_WIDTH = false
+        tm2 = tjlf_TM(inputTJLF2, satParams, outputHermite)
+        # the same solver calls on the same inputs, so the results agree exactly
+        @test tm2.firstPass_eigenvalue == tm.firstPass_eigenvalue
+        @test tm2.QL_weights == tm.QL_weights
+        # exactly the ky the search found stable carry a negative width (with IBRANCH = -1, mode 1 is the most
+        # unstable, so a stable ky is one with a zero first growth rate), and they keep it for the next run
+        if inputTJLF.IBRANCH == -1
+            @test findall(<(0), inputTJLF.WIDTH_SPECTRUM) == findall(iszero, eigenvalue[1, :, 1])
+        end
+        @test inputTJLF2.WIDTH_SPECTRUM == inputTJLF.WIDTH_SPECTRUM
 
-        # fluxes2, eigenvalue2 = tjlf_TM(inputTJLF2, satParams, outputHermite)
+        #*******************************************************************************************************
+        #   a ky found stable above is not frozen as stable by a run that reuses the widths: at steeper
+        #   temperature gradients, where it has become unstable, it gives the first-pass eigenvalue a fresh width
+        #   search gives there (skipping marked ky would leave it at zero)
+        #*******************************************************************************************************
 
-        # for i in eachindex(fluxes)
-        #     @test isapprox(fluxes[i], fluxes2[i],atol=1e-8)
-        # end
+        stable_ky = findall(iszero, eigenvalue[1, :, 1])
+        if !isempty(stable_ky)
+            function steeper_input()
+                input = readInput(joinpath(baseDirectory, "input.tglf"))
+                input.RLTS .*= 1.5
+                input.KY_SPECTRUM .= inputTJLF.KY_SPECTRUM
+                return input
+            end
+            fresh = steeper_input()
+            satParams_steep = get_sat_params(fresh)
+            tm_fresh = tjlf_TM(fresh, satParams_steep, outputHermite)
+            reused = steeper_input()
+            reused.WIDTH_SPECTRUM .= inputTJLF.WIDTH_SPECTRUM
+            reused.EIGEN_SPECTRUM .= inputTJLF.EIGEN_SPECTRUM
+            reused.FIND_WIDTH = false
+            tm_reused = tjlf_TM(reused, satParams_steep, outputHermite)
+            @test any(>(0), tm_fresh.firstPass_eigenvalue[1, stable_ky, 1])   # the case this guards
+            @test tm_reused.firstPass_eigenvalue[:, stable_ky, :] == tm_fresh.firstPass_eigenvalue[:, stable_ky, :]
+        end
 
     end
 end
