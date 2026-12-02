@@ -316,7 +316,12 @@ A few fields are TJLF-specific (repurposed or added relative to TGLF):
 - `FIND_WIDTH::Bool` — solve for the Gaussian mode width (`true`) or reuse an
   externally supplied `WIDTH_SPECTRUM` (`false`).
 - `WIDTH_SPECTRUM::Vector` — per-`ky` widths; filled when `FIND_WIDTH=true`,
-  consumed when `false`.
+  consumed when `false`. A `ky` the width search found stable is stored with a
+  negative width: a run with `FIND_WIDTH=false` searches its width again, so at
+  unchanged inputs it reproduces the run that found the widths, and a mode that
+  has become unstable since gets the width and first-pass eigenvalue a fresh
+  search would give it. A negative width passed in with `FIND_WIDTH=false`
+  therefore means "search this ky".
 - `FIND_EIGEN::Bool` — select the eigenvalue solver (robust LAPACK when `true`).
 - `EIGEN_SPECTRUM::Vector` — initial eigenvalue guess used when `FIND_EIGEN=false`.
 - `SMALL::Float` — small value used to rewrite the eigenproblem as a linear

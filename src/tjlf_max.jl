@@ -8,6 +8,8 @@ parameters:
     ky::T                               - value of ky
     vexb_shear_s::T                     - e x b shear value (=VEXB_SHEAR*SIGN_IT)
     ky_index::Int                       - index used for multithreading
+    stable                              - (keyword) if given, `stable[ky_index]` is set to whether the search found
+                                          this ky stable
 
 outputs:
     nmodes_out                          - number of most unstable modes calculated
@@ -24,7 +26,8 @@ description:
     finds the width using the WIDTH from the InputTJLF as an initial guess, returns the number of unstable modes, the eigenvalues, and QL fluxes after
     getting the proper width value
 """
-function tjlf_max(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outputHermite::OutputHermite{T}, ky::T, vexb_shear_s::T, ky_index::Int; use_gpu::Bool=false) where T<:Real
+function tjlf_max(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outputHermite::OutputHermite{T}, ky::T, vexb_shear_s::T, ky_index::Int;
+    stable::Union{Nothing,Vector{Bool}}=nothing, use_gpu::Bool=false) where T<:Real
 
     ### saturation parameters
     R_unit = satParams.R_unit
@@ -320,6 +323,7 @@ function tjlf_max(inputs::InputTJLF{T}, satParams::SaturationParameters{T}, outp
 
     end
 
+    stable === nothing || (stable[ky_index] = gamma_max == 0.0)
     if(gamma_max==0.0)
         inputs.WIDTH_SPECTRUM[ky_index] = original_width
         if(sat_rule_in==2 || sat_rule_in==3)

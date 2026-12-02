@@ -123,6 +123,8 @@ outputs:
 description:
     Runs TJLF on a single InputTJLF struct, during the run, will save the width spectrum and eigenvalue spectrum to the InputTJLF struct.
     If you want to use these widths and eigenvalues in future runs, there is a flag: FIND_WIDTH and FIND_EIGEN that you set to false
+    (a ky the width search found stable is saved with a negative width, and such a ky is searched again in a run
+    with FIND_WIDTH = false).
 """
 function run_tjlf(inputTJLF::InputTJLF; use_gpu::Bool=false)
     return run(inputTJLF; use_gpu=use_gpu).QL_flux_out
@@ -140,6 +142,8 @@ outputs:
 description:
     Runs TJLF on a vector of InputTJLF structs, during the run, will save the width spectrum and eigenvalue spectrum to the InputTJLF struct.
     If you want to use these widths and eigenvalues in future runs, there is a flag: FIND_WIDTH and FIND_EIGEN that you set to false
+    (a ky the width search found stable is saved with a negative width, and such a ky is searched again in a run
+    with FIND_WIDTH = false).
 """
 function run_tjlf(input_tjlfs::Vector{InputTJLF{T}}; use_gpu::Bool=false) where {T<:Real}
     checkInput(input_tjlfs)
